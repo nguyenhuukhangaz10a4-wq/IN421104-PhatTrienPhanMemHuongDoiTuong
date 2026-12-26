@@ -1,86 +1,179 @@
-using EduHub.Ch02;
 using EduHub.Ch02.Domain;
 
 namespace Ch02.Refactor.Tests;
 
 // Mẫu AAA: Arrange (chuẩn bị) - Act (thực hiện) - Assert (kiểm tra).
-// Mỗi test chỉ kiểm tra MỘT hành vi. Đặt tên: TênMethod_TìnhHuống_KếtQuảMongĐợi.
+// Mỗi test kiểm tra một hành vi cụ thể. Đặt tên: TênMethod_TìnhHuống_KếtQuảMongĐợi.
 public class DomainTests
 {
-    // Test mẫu đã viết sẵn: chạy được ngay trên ClubManager hiện tại.
+    private static Event CreateSampleEvent() =>
+        new()
+        {
+            Id = Guid.NewGuid(),
+            ClubId = Guid.NewGuid(),
+            Title = "Workshop SOLID",
+            Date = new DateTime(2026, 11, 20)
+        };
+
+    // ── Club.Create ──
+
     [Fact]
-    public void CreateClub_WithEmptyName_ThrowsArgumentException()
+    public void Club_Create_WithValidName_ReturnsClub()
     {
         // Arrange
-        var manager = new ClubManager();
+        const string name = "Tech Club";
+        const string description = "Câu lạc bộ công nghệ";
 
         // Act
-        var act = () => manager.CreateClub("", "mô tả", "p@gmail.com");
+        var club = Club.Create(name, description);
+
+        // Assert
+        Assert.NotEqual(Guid.Empty, club.Id);
+        Assert.Equal(name, club.Name);
+        Assert.Equal(description, club.Description);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    public void Club_Create_WithBlankName_ThrowsArgumentException(string invalidName)
+    {
+        // Arrange
+        const string description = "mô tả";
+
+        // Act
+        var act = () => Club.Create(invalidName, description);
 
         // Assert
         Assert.Throws<ArgumentException>(act);
     }
 
-    // TODO (Nhiệm vụ 4): bỏ Skip và viết thân test cho từng trường hợp dưới đây.
-    // Cần ≥ 6 test AAA cho lớp Domain (Club, Event), trong đó có cả trường hợp lỗi.
-
-    [Fact(Skip = "TODO: viết test Club.Create với tên hợp lệ")]
-    public void Club_Create_WithValidName_ReturnsClub()
+    [Fact]
+    public void Club_Create_WithNameLongerThan100_ThrowsArgumentException()
     {
         // Arrange
+        var longName = new string('a', Club.MaxNameLength + 1);
 
         // Act
+        var act = () => Club.Create(longName, "mô tả");
 
         // Assert
+        Assert.Throws<ArgumentException>(act);
     }
 
-    [Fact(Skip = "TODO: viết test Club.Create với tên rỗng hoặc dài hơn 100 ký tự")]
-    public void Club_Create_WithInvalidName_ThrowsArgumentException()
+    // ── Club.HasRoom ──
+
+    [Theory]
+    [InlineData(0, true)]
+    [InlineData(49, true)]
+    [InlineData(50, false)]
+    [InlineData(51, false)]
+    public void Club_HasRoom_DependsOnMaxMembersBoundary(int currentMemberCount, bool expected)
     {
         // Arrange
+        var club = Club.Create("Tech Club", "mô tả");
 
         // Act
+        var hasRoom = club.HasRoom(currentMemberCount);
 
         // Assert
+        Assert.Equal(expected, hasRoom);
     }
 
-    [Fact(Skip = "TODO: viết test Club.HasRoom ở biên 49 và 50 thành viên")]
-    public void Club_HasRoom_AtMaxMembers_ReturnsFalse()
-    {
-        // Arrange
+    // ── Event.Register ──
 
-        // Act
-
-        // Assert
-    }
-
-    [Fact(Skip = "TODO: viết test Event.Register thành viên mới")]
+    [Fact]
     public void Event_Register_NewMember_ReturnsTrue()
     {
         // Arrange
+        var ev = CreateSampleEvent();
+        var memberId = Guid.NewGuid();
 
         // Act
+        var registered = ev.Register(memberId);
 
         // Assert
+        Assert.True(registered);
+        Assert.Contains(memberId, ev.RegisteredMemberIds);
     }
 
-    [Fact(Skip = "TODO: viết test Event.Register cùng một thành viên hai lần")]
+    [Fact]
     public void Event_Register_SameMemberTwice_ReturnsFalse()
     {
         // Arrange
+        var ev = CreateSampleEvent();
+        var memberId = Guid.NewGuid();
+        ev.Register(memberId);
 
         // Act
+        var registeredAgain = ev.Register(memberId);
 
         // Assert
+        Assert.False(registeredAgain);
+        Assert.Single(ev.RegisteredMemberIds);
     }
 
-    [Fact(Skip = "TODO: viết test Event.CheckIn khi chưa đăng ký")]
+    // ── Event.CheckIn ──
+
+    [Fact]
+    public void Event_CheckIn_RegisteredMember_RecordsCheckIn()
+    {
+        // Arrange
+        var ev = CreateSampleEvent();
+        var memberId = Guid.NewGuid();
+        ev.Register(memberId);
+
+        // Act
+        ev.CheckIn(memberId);
+
+        // Assert
+        Assert.Contains(memberId, ev.CheckedInMemberIds);
+    }
+
+    [Fact]
     public void Event_CheckIn_UnregisteredMember_ThrowsInvalidOperationException()
     {
         // Arrange
+        var ev = CreateSampleEvent();
+        var unregisteredMemberId = Guid.NewGuid();
 
         // Act
+        var act = () => ev.CheckIn(unregisteredMemberId);
 
         // Assert
+        Assert.Throws<InvalidOperationException>(act);
+    }
+
+    // ── Event.AttendanceRate ──
+
+    [Fact]
+    public void Event_AttendanceRate_WithNoRegistrations_ReturnsZero()
+    {
+        // Arrange
+        var ev = CreateSampleEvent();
+
+        // Act
+        var rate = ev.AttendanceRate;
+
+        // Assert
+        Assert.Equal(0, rate);
+    }
+
+    [Fact]
+    public void Event_AttendanceRate_OneOfTwoCheckedIn_ReturnsHalf()
+    {
+        // Arrange
+        var ev = CreateSampleEvent();
+        var memberA = Guid.NewGuid();
+        var memberB = Guid.NewGuid();
+        ev.Register(memberA);
+        ev.Register(memberB);
+        ev.CheckIn(memberA);
+
+        // Act
+        var rate = ev.AttendanceRate;
+
+        // Assert
+        Assert.Equal(0.5, rate);
     }
 }
