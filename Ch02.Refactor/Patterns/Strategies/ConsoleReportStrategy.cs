@@ -1,0 +1,21 @@
+using System.Text;
+
+namespace EduHub.Ch02.Patterns.Strategies;
+
+/// <summary>Định dạng báo cáo hiển thị trên Console.</summary>
+public class ConsoleReportStrategy : IReportStrategy
+{
+    public string Name => "Console";
+
+    public string Render(IReadOnlyList<ClubStat> stats)
+    {
+        var sb = new StringBuilder();
+        foreach (var s in stats)
+        {
+            sb.AppendLine($"Club: {s.ClubName} | Members: {s.Members} | Events: {s.Events} | " +
+                          $"Registered: {s.Registered} | Checked-in: {s.CheckedIn}");
+        }
+
+        return sb.ToString();
+    }
+}
